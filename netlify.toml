@@ -1,0 +1,21 @@
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/api/predictions"
+  to = "/.netlify/functions/predictions"
+  status = 200
+
+[[redirects]]
+  from = "/api/predictions/:id/cancel"
+  to = "/.netlify/functions/prediction-cancel"
+  status = 200
+
+[[redirects]]
+  from = "/api/predictions/:id"
+  to = "/.netlify/functions/prediction-status"
+  status = 200
+
+[functions]
+  node_bundler = "esbuild"
