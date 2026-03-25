@@ -1,0 +1,14 @@
+{
+  "name": "salong-ai",
+  "version": "1.0.0",
+  "description": "salong ai · 헤어 시뮬레이터 (Gemini API 프로토타입)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "hair:cli": "node hair-transfer.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "@google/genai": "^0.3.0"
+  }
+}

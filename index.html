@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>salong ai · 헤어 시뮬레이터 (prototype)</title>
+  <style>
+    :root{
+      --bg:#F7F7F8;
+      --card:#FFFFFF;
+      --text:#111827;
+      --muted:#6B7280;
+      --line:#E5E7EB;
+      --shadow:0 1px 2px rgba(17,24,39,.06), 0 10px 24px rgba(17,24,39,.06);
+      --burgundy:#6B1F2A;
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans KR", "Apple SD Gothic Neo", Arial, sans-serif;
+      color:var(--text);
+      background:var(--bg);
+    }
+    .wrap{max-width:1120px; margin:0 auto; padding:28px 20px 42px;}
+
+    /* Header */
+    .header{display:flex; align-items:flex-end; justify-content:space-between; gap:16px; padding:10px 2px 18px;}
+    .brand{display:flex; flex-direction:column; gap:6px;}
+    .brand .name{font-size:24px; font-weight:650; letter-spacing:-0.02em;}
+    .brand .sub{font-size:13px; color:var(--muted)}
+
+    /* Panels */
+    .panel{background:var(--card); border:1px solid rgba(229,231,235,.8); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px;}
+    .panel h2{margin:0; font-size:13px; font-weight:650;}
+    .panel .hint{font-size:12px; color:#9CA3AF;}
+    .panel-head{display:flex; align-items:center; justify-content:space-between; gap:12px;}
+
+    /* Layout */
+    .stack{display:flex; flex-direction:column; gap:14px;}
+    .grid2{display:grid; grid-template-columns: 1fr; gap:14px; margin-top:12px;}
+    @media (min-width: 980px){
+      .grid2{grid-template-columns: 1fr 1fr;}
+    }
+
+    /* Form */
+    .field{display:flex; flex-direction:column; gap:8px;}
+    .label{font-size:12px; color:#374151; font-weight:650;}
+    .input{
+      width:100%;
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:10px 12px;
+      font-size:13px;
+      outline:none;
+      background:#fff;
+    }
+    .input:focus{border-color: rgba(107,31,42,.55); box-shadow: 0 0 0 3px rgba(107,31,42,.10)}
+    .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+    .check{display:flex; align-items:center; gap:8px; font-size:12px; color:#6B7280; user-select:none}
+    .check input{accent-color: var(--burgundy)}
+
+    /* Carousel */
+    .carousel{display:flex; gap:10px; overflow-x:auto; padding:12px 0 4px; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch;}
+    .carousel::-webkit-scrollbar{display:none}
+
+    .card{
+      scroll-snap-align:start;
+      flex:0 0 auto;
+      width:176px;
+      border-radius:18px;
+      border:1px solid var(--line);
+      background:#fff;
+      padding:12px;
+      text-align:left;
+      cursor:pointer;
+      transition: transform .08s ease, border-color .12s ease, box-shadow .12s ease;
+    }
+    .card:active{transform: scale(.99)}
+    .card.selected{border-color: rgba(107,31,42,.85); box-shadow: 0 0 0 1px rgba(107,31,42,.25);}
+
+    .thumb{
+      width:100%;
+      aspect-ratio: 4/5;
+      border-radius:14px;
+      background: linear-gradient(180deg, #F3F4F6, #EEF2F7);
+      border:1px solid rgba(229,231,235,.95);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color:#9CA3AF;
+      font-size:12px;
+      letter-spacing:.02em;
+      overflow:hidden;
+    }
+    .thumb img{width:100%; height:100%; object-fit:cover; display:block}
+    .title{margin-top:10px; font-size:14px; font-weight:650; letter-spacing:-0.01em}
+    .sub{margin-top:4px; font-size:12px; color:var(--muted)}
+
+    /* Preview */
+    .previewBox{margin-top:12px; border-radius:18px; border:1px solid var(--line); background:#F9FAFB; min-height:260px; display:flex; align-items:center; justify-content:center; padding:16px;}
+    .previewInner{
+      width:min(920px, 100%);
+      display:grid;
+      grid-template-columns: 1fr;
+      gap:12px;
+    }
+    @media (min-width: 980px){
+      .previewInner{grid-template-columns: 1fr 1fr;}
+    }
+    .ph{
+      border-radius:16px;
+      border:1px solid rgba(229,231,235,.95);
+      background: linear-gradient(180deg, #F3F4F6, #EEF2F7);
+      min-height:220px;
+      display:flex; align-items:center; justify-content:center;
+      color:#9CA3AF; font-size:12px;
+      position:relative;
+      overflow:hidden;
+    }
+    .ph img{width:100%; height:100%; object-fit:cover; display:block}
+    .ph .tag{
+      position:absolute; left:12px; top:12px;
+      font-size:11px; color:#6B7280;
+      background: rgba(255,255,255,.9);
+      border: 1px solid rgba(229,231,235,.9);
+      border-radius: 999px;
+      padding:6px 10px;
+    }
+
+    /* Buttons */
+    .btnRow{margin-top:12px; display:flex; gap:10px; flex-wrap:wrap}
+    .btn{
+      border-radius:14px;
+      padding:10px 14px;
+      font-size:13px;
+      font-weight:650;
+      cursor:pointer;
+      border:1px solid var(--line);
+      background:#fff;
+    }
+    .btn.primary{background:var(--burgundy); color:#fff; border-color: rgba(107,31,42,.9)}
+    .btn.primary:disabled{opacity:.55; cursor:not-allowed}
+    .btn.outline{border-color: rgba(107,31,42,.6); color:var(--burgundy)}
+
+    /* Status */
+    .status{
+      margin-top:10px;
+      border-radius:16px;
+      border:1px solid var(--line);
+      background:#fff;
+      padding:12px;
+      font-size:12px;
+      color:#374151;
+      line-height:1.55;
+    }
+    .status .muted{color:#6B7280}
+    .status code{background:#F3F4F6; padding:2px 6px; border-radius:8px}
+
+    /* Note */
+    .note{margin-top:10px; font-size:12px; color:#9CA3AF}
+    .warn{color:#9A3412; background:#FFFBEB; border:1px solid #FDE68A; border-radius:14px; padding:10px 12px; font-size:12px; line-height:1.5}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div class="brand">
+        <div class="name">salong ai</div>
+        <div class="sub">헤어 시뮬레이터 · 테스트 프로토타입</div>
+      </div>
+      <div class="hint">카드 슬라이드 + 직접 사진 테스트</div>
+    </div>
+
+    <div class="stack">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>테스트 설정</h2>
+          <div class="hint">백엔드(Node)에서 Gemini API 호출</div>
+        </div>
+
+        <div class="warn" style="margin-top:12px">
+          <strong>주의</strong>: 이 프로토타입은 <b>서버(백엔드)에서 Gemini API를 호출</b>합니다.<br />
+          브라우저에는 API 키가 노출되지 않고, 서버에서 <code>GEMINI_API_KEY</code> 환경변수로 읽어 사용합니다.
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <div class="label">Gemini API 키</div>
+            <div class="note">
+              이 페이지에서는 키를 직접 입력하지 않습니다.<br />
+              서버 실행 전에 OS 환경변수 <code>GEMINI_API_KEY</code>를 설정해 주세요.
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label">모델</div>
+            <input class="input" id="modelVersion" type="text" value="gemini-3-flash-preview" readonly />
+            <div class="note">
+              Google Gemini API의 텍스트 모델을 사용해 헤어 스타일링 설명을 생성합니다.<br />
+              (이미지 변환 대신, After 영역에 설명 텍스트를 표시합니다.)
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>입력 이미지</h2>
+          <div class="hint">URL 또는 파일 선택</div>
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <div class="label">내 사진(적용 대상) · source_image</div>
+            <input class="input" id="myUrl" type="text" placeholder="https://... (또는 아래 파일 선택)" />
+            <input class="input" id="myFile" type="file" accept="image/*" />
+            <div class="note">파일 선택 시, 자동으로 압축해 data URL로 넣습니다(테스트 편의).</div>
+          </div>
+
+          <div class="field">
+            <div class="label">헤어 모델 사진(스타일 참조) · target_image</div>
+            <input class="input" id="hairUrl" type="text" placeholder="https://... (또는 아래 파일 선택)" />
+            <input class="input" id="hairFile" type="file" accept="image/*" />
+            <div class="note">가능하면 정면/반측면 인물 + 헤어가 잘 보이는 사진 권장.</div>
+          </div>
+        </div>
+
+        <div class="note" id="selectionNote"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>카드 선택(옵션)</h2>
+          <div class="hint">지금은 sample 카드(이미지 없음)</div>
+        </div>
+
+        <div class="note">카드는 UI 확인용입니다. 실제 스타일 입력은 위의 <b>헤어 모델 사진</b>으로 테스트합니다.</div>
+
+        <div style="margin-top:10px" class="panel-head">
+          <h2 style="font-size:13px">템플릿(모델) 선택</h2>
+          <div class="hint">(sample)</div>
+        </div>
+        <div class="carousel" id="templates"></div>
+
+        <div style="margin-top:8px" class="panel-head">
+          <h2 style="font-size:13px">헤어스타일</h2>
+          <div class="hint">(sample)</div>
+        </div>
+        <div class="carousel" id="styles"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>미리보기</h2>
+          <div class="hint">Pro 테스트는 시간이 꽤 걸릴 수 있어요</div>
+        </div>
+
+        <div class="previewBox">
+          <div class="previewInner">
+            <div class="ph" id="beforeBox">
+              <span class="tag">Before (내 사진)</span>
+              <span class="muted">(sample)</span>
+            </div>
+            <div class="ph" id="afterBox">
+              <span class="tag">After (결과)</span>
+              <span class="muted">(sample)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="btnRow">
+          <button class="btn primary" id="runBtn">헤어 입히기 실행</button>
+          <button class="btn outline" id="cancelBtn" disabled>작업 취소</button>
+        </div>
+
+        <div class="status" id="status">
+          <div><b>상태</b>: <span class="muted">대기</span></div>
+          <div class="muted" style="margin-top:6px">Tip: URL로 입력하면 용량 제한 이슈가 줄어듭니다.</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // ------------------------------
+    // Data (cards are UI-only, images intentionally empty)
+    // ------------------------------
+    const templates = [
+      // 여성 모델 20명
+      { id: 'f1', title: '여성 모델 01', sub: '여성 · Oval · 20대' },
+      { id: 'f2', title: '여성 모델 02', sub: '여성 · Round · 20대' },
+      { id: 'f3', title: '여성 모델 03', sub: '여성 · Heart · 20대' },
+      { id: 'f4', title: '여성 모델 04', sub: '여성 · Square · 20대' },
+      { id: 'f5', title: '여성 모델 05', sub: '여성 · Diamond · 30대' },
+      { id: 'f6', title: '여성 모델 06', sub: '여성 · Long · 30대' },
+      { id: 'f7', title: '여성 모델 07', sub: '여성 · Oval · 30대' },
+      { id: 'f8', title: '여성 모델 08', sub: '여성 · Round · 30대' },
+      { id: 'f9', title: '여성 모델 09', sub: '여성 · Heart · 40대' },
+      { id: 'f10', title: '여성 모델 10', sub: '여성 · Oblong · 40대' },
+      { id: 'f11', title: '여성 모델 11', sub: '여성 · Oval · 10대' },
+      { id: 'f12', title: '여성 모델 12', sub: '여성 · Diamond · 20대' },
+      { id: 'f13', title: '여성 모델 13', sub: '여성 · Square · 30대' },
+      { id: 'f14', title: '여성 모델 14', sub: '여성 · Triangle · 20대' },
+      { id: 'f15', title: '여성 모델 15', sub: '여성 · Long · 20대' },
+      { id: 'f16', title: '여성 모델 16', sub: '여성 · Round · 40대' },
+      { id: 'f17', title: '여성 모델 17', sub: '여성 · Oval · 50대' },
+      { id: 'f18', title: '여성 모델 18', sub: '여성 · Heart · 30대' },
+      { id: 'f19', title: '여성 모델 19', sub: '여성 · Diamond · 40대' },
+      { id: 'f20', title: '여성 모델 20', sub: '여성 · Oblong · 20대' },
+      // 남성 모델 20명
+      { id: 'm1', title: '남성 모델 01', sub: '남성 · Square · 20대' },
+      { id: 'm2', title: '남성 모델 02', sub: '남성 · Oval · 20대' },
+      { id: 'm3', title: '남성 모델 03', sub: '남성 · Round · 20대' },
+      { id: 'm4', title: '남성 모델 04', sub: '남성 · Triangle · 20대' },
+      { id: 'm5', title: '남성 모델 05', sub: '남성 · Oblong · 30대' },
+      { id: 'm6', title: '남성 모델 06', sub: '남성 · Heart · 30대' },
+      { id: 'm7', title: '남성 모델 07', sub: '남성 · Diamond · 30대' },
+      { id: 'm8', title: '남성 모델 08', sub: '남성 · Square · 30대' },
+      { id: 'm9', title: '남성 모델 09', sub: '남성 · Oval · 40대' },
+      { id: 'm10', title: '남성 모델 10', sub: '남성 · Round · 40대' },
+      { id: 'm11', title: '남성 모델 11', sub: '남성 · Long · 20대' },
+      { id: 'm12', title: '남성 모델 12', sub: '남성 · Triangle · 30대' },
+      { id: 'm13', title: '남성 모델 13', sub: '남성 · Oblong · 20대' },
+      { id: 'm14', title: '남성 모델 14', sub: '남성 · Heart · 20대' },
+      { id: 'm15', title: '남성 모델 15', sub: '남성 · Square · 10대' },
+      { id: 'm16', title: '남성 모델 16', sub: '남성 · Oval · 30대' },
+      { id: 'm17', title: '남성 모델 17', sub: '남성 · Diamond · 40대' },
+      { id: 'm18', title: '남성 모델 18', sub: '남성 · Round · 50대' },
+      { id: 'm19', title: '남성 모델 19', sub: '남성 · Heart · 40대' },
+      { id: 'm20', title: '남성 모델 20', sub: '남성 · Long · 30대' },
+    ];
+
+    const styles = [
+      // 여성 헤어스타일 20개
+      { id: 'sf1', title: '보브컷', sub: '여성 · 깔끔한 라인' },
+      { id: 'sf2', title: '픽시컷', sub: '여성 · 짧고 시크' },
+      { id: 'sf3', title: '레이어드컷', sub: '여성 · 자연스러운 층' },
+      { id: 'sf4', title: '히메컷', sub: '여성 · 공주풍 직모' },
+      { id: 'sf5', title: '울프컷', sub: '여성 · 트렌디 레이어' },
+      { id: 'sf6', title: '허쉬컷', sub: '여성 · 에어리 볼륨' },
+      { id: 'sf7', title: 'C컬 펌', sub: '여성 · 안쪽 말림' },
+      { id: 'sf8', title: 'S컬 펌', sub: '여성 · 웨이브 볼륨' },
+      { id: 'sf9', title: '태슬컷', sub: '여성 · 가벼운 끝단' },
+      { id: 'sf10', title: '샤기컷', sub: '여성 · 에어리 무드' },
+      { id: 'sf11', title: '롱 레이어드', sub: '여성 · 긴 머리 층' },
+      { id: 'sf12', title: '단발 보브', sub: '여성 · 턱선 라인' },
+      { id: 'sf13', title: '뱅 헤어', sub: '여성 · 시스루 앞머리' },
+      { id: 'sf14', title: '볼륨 매직', sub: '여성 · 자연 직모' },
+      { id: 'sf15', title: '글램 웨이브', sub: '여성 · 화려한 컬' },
+      { id: 'sf16', title: '미디엄 펌', sub: '여성 · 중간 길이 웨이브' },
+      { id: 'sf17', title: '원랭스', sub: '여성 · 일자 라인' },
+      { id: 'sf18', title: '업스타일', sub: '여성 · 올림 머리' },
+      { id: 'sf19', title: '포니테일', sub: '여성 · 묶음 스타일' },
+      { id: 'sf20', title: '허그펌', sub: '여성 · 부드러운 컬' },
+      // 남성 헤어스타일 20개
+      { id: 'sm1', title: '투블럭', sub: '남성 · 옆·뒤 밀기' },
+      { id: 'sm2', title: '가르마', sub: '남성 · 단정한 무드' },
+      { id: 'sm3', title: '댄디컷', sub: '남성 · 클래식 정돈' },
+      { id: 'sm4', title: '포마드', sub: '남성 · 올백 광택' },
+      { id: 'sm5', title: '빌드펌', sub: '남성 · 루즈 볼륨' },
+      { id: 'sm6', title: '애즈펌', sub: '남성 · 자연 웨이브' },
+      { id: 'sm7', title: '쉐도우펌', sub: '남성 · 뿌리 볼륨' },
+      { id: 'sm8', title: '리프컷', sub: '남성 · 잎사귀 결' },
+      { id: 'sm9', title: '크롭컷', sub: '남성 · 짧은 앞머리' },
+      { id: 'sm10', title: '바버컷', sub: '남성 · 클린 페이드' },
+      { id: 'sm11', title: '텍스처펌', sub: '남성 · 질감 웨이브' },
+      { id: 'sm12', title: '슬릭백', sub: '남성 · 깔끔 올백' },
+      { id: 'sm13', title: '모히칸', sub: '남성 · 센터 볼륨' },
+      { id: 'sm14', title: '언더컷', sub: '남성 · 옆면 밀기' },
+      { id: 'sm15', title: '스왈로펌', sub: '남성 · 큰 웨이브' },
+      { id: 'sm16', title: '울프컷', sub: '남성 · 멀렛 느낌' },
+      { id: 'sm17', title: '투블럭 펌', sub: '남성 · 윗머리 컬' },
+      { id: 'sm18', title: '시스루 뱅', sub: '남성 · 투명 앞머리' },
+      { id: 'sm19', title: '버즈컷', sub: '남성 · 초단발' },
+      { id: 'sm20', title: '매트펌', sub: '남성 · 내추럴 무광' },
+    ];
+
+    let selected = {
+      templateId: 'f1',
+      styleId: 'sf1',
+    };
+
+    // ------------------------------
+    // DOM
+    // ------------------------------
+    const $ = (id) => document.getElementById(id);
+
+    const myUrl = $('myUrl');
+    const hairUrl = $('hairUrl');
+    const myFile = $('myFile');
+    const hairFile = $('hairFile');
+
+    const beforeBox = $('beforeBox');
+    const afterBox = $('afterBox');
+
+    const statusBox = $('status');
+    const runBtn = $('runBtn');
+    const cancelBtn = $('cancelBtn');
+
+    // ------------------------------
+    // Helpers
+    // ------------------------------
+    function setStatus(title, lines = []) {
+      statusBox.innerHTML = `
+        <div><b>상태</b>: <span class="muted">${escapeHtml(title)}</span></div>
+        ${lines.length ? `<div style="margin-top:8px">${lines.map(l => `<div>${l}</div>`).join('')}</div>` : ''}
+      `;
+    }
+
+    function escapeHtml(s){
+      return String(s)
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;')
+        .replaceAll('"','&quot;')
+        .replaceAll("'",'&#039;');
+    }
+
+    function setBeforePreview(url){
+      if (!url) {
+        beforeBox.innerHTML = '<span class="tag">Before (내 사진)</span><span class="muted">(sample)</span>';
+        return;
+      }
+      beforeBox.innerHTML = `<span class="tag">Before (내 사진)</span><img alt="before" src="${url}">`;
+    }
+
+    function setAfterPreview(url){
+      if (!url) {
+        afterBox.innerHTML = '<span class="tag">After (결과)</span><span class="muted">(sample)</span>';
+        return;
+      }
+      afterBox.innerHTML = `<span class="tag">After (결과)</span><img alt="after" src="${url}">`;
+    }
+
+    // Compress to data URL (for file inputs)
+    // Replicate docs recommend data URL for small files; URL hosting is best for larger files.
+    async function fileToDataURLCompressed(file, opts = {}) {
+      const targetMaxBytes = opts.targetMaxBytes ?? (240 * 1024); // aim <256KB
+      const maxSide = opts.maxSide ?? 768;
+
+      const img = await loadImageFromFile(file);
+      const { canvas, ctx } = createCanvasFit(img, maxSide);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      // Try JPEG quality loop
+      let q = 0.85;
+      let dataUrl = canvas.toDataURL('image/jpeg', q);
+
+      while (dataUrl.length > targetMaxBytes * 1.37 && q > 0.4) {
+        q -= 0.07;
+        dataUrl = canvas.toDataURL('image/jpeg', q);
+      }
+
+      return dataUrl;
+    }
+
+    function createCanvasFit(img, maxSide){
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      const scale = Math.min(1, maxSide / Math.max(w, h));
+      const cw = Math.round(w * scale);
+      const ch = Math.round(h * scale);
+      const canvas = document.createElement('canvas');
+      canvas.width = cw;
+      canvas.height = ch;
+      const ctx = canvas.getContext('2d');
+      // slightly improve downscaling
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      return { canvas, ctx };
+    }
+
+    function loadImageFromFile(file){
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function cardEl({id, title, sub}, kind){
+      const btn = document.createElement('button');
+      btn.className = 'card';
+      btn.type = 'button';
+      btn.dataset.id = id;
+      btn.dataset.kind = kind;
+
+      const thumb = document.createElement('div');
+      thumb.className = 'thumb';
+      thumb.textContent = '(sample)';
+
+      const t = document.createElement('div');
+      t.className = 'title';
+      t.textContent = title;
+
+      const s = document.createElement('div');
+      s.className = 'sub';
+      s.textContent = sub ?? '';
+
+      btn.appendChild(thumb);
+      btn.appendChild(t);
+      btn.appendChild(s);
+
+      btn.addEventListener('click', () => {
+        if (kind === 'template') selected.templateId = id;
+        if (kind === 'style') selected.styleId = id;
+        renderSelections();
+      });
+
+      return btn;
+    }
+
+    function renderLists(){
+      const tpl = $('templates');
+      const sty = $('styles');
+      templates.forEach(x => tpl.appendChild(cardEl(x,'template')));
+      styles.forEach(x => sty.appendChild(cardEl(x,'style')));
+    }
+
+    function renderSelections(){
+      document.querySelectorAll('.card').forEach(el => {
+        const id = el.dataset.id;
+        const kind = el.dataset.kind;
+        let isSel = false;
+        if (kind === 'template') isSel = (id === selected.templateId);
+        if (kind === 'style') isSel = (id === selected.styleId);
+        el.classList.toggle('selected', isSel);
+      });
+
+      const t = templates.find(x => x.id === selected.templateId);
+      const s = styles.find(x => x.id === selected.styleId);
+      $('selectionNote').textContent = `선택됨 · 템플릿: ${t?.title} / 스타일: ${s?.title}`;
+    }
+
+    // ------------------------------
+    // Gemini API proxy 호출 (/api/hair)
+    // ------------------------------
+    async function callGeminiHair({ sourceImage, targetImage }) {
+      const selectedTemplate = templates.find(x => x.id === selected.templateId);
+      const selectedStyle = styles.find(x => x.id === selected.styleId);
+
+      const payload = {
+        sourceImage,
+        targetImage,
+        templateTitle: selectedTemplate?.title ?? null,
+        styleTitle: selectedStyle?.title ?? null,
+      };
+
+      console.log('[Gemini] /api/hair 요청', payload);
+
+      const res = await fetch('/api/hair', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      console.log('[Gemini] /api/hair 응답', { ok: res.ok, status: res.status, data });
+
+      if (!res.ok) {
+        const errMsg = data?.error?.message || data?.error || `HTTP ${res.status}`;
+        throw new Error(errMsg);
+      }
+
+      return data;
+    }
+
+    // ------------------------------
+    // Events
+    // ------------------------------
+    myUrl.addEventListener('input', () => setBeforePreview(myUrl.value.trim()));
+
+    myFile.addEventListener('change', async () => {
+      const f = myFile.files?.[0];
+      if (!f) return;
+      setStatus('내 사진 처리 중…', ['<span class="muted">파일을 압축해 data URL로 변환합니다</span>']);
+      const dataUrl = await fileToDataURLCompressed(f);
+      myUrl.value = dataUrl;
+      setBeforePreview(dataUrl);
+      setStatus('대기', ['<span class="muted">내 사진 준비 완료</span>']);
+    });
+
+    hairFile.addEventListener('change', async () => {
+      const f = hairFile.files?.[0];
+      if (!f) return;
+      setStatus('헤어 모델 사진 처리 중…', ['<span class="muted">파일을 압축해 data URL로 변환합니다</span>']);
+      const dataUrl = await fileToDataURLCompressed(f);
+      hairUrl.value = dataUrl;
+      setStatus('대기', ['<span class="muted">헤어 모델 사진 준비 완료</span>']);
+    });
+
+    runBtn.addEventListener('click', async () => {
+      const sourceImage = myUrl.value.trim();
+      const targetImage = hairUrl.value.trim();
+
+      console.log('[UI] runBtn clicked', {
+        hasSourceImage: !!sourceImage,
+        hasTargetImage: !!targetImage,
+        sourceImagePreview: sourceImage.slice(0, 80),
+        targetImagePreview: targetImage.slice(0, 80),
+      });
+
+      if (!sourceImage) {
+        alert('내 사진(source_image) URL 또는 파일을 넣어주세요.');
+        return;
+      }
+      if (!targetImage) {
+        alert('헤어 모델 사진(target_image) URL 또는 파일을 넣어주세요.');
+        return;
+      }
+
+      runBtn.disabled = true;
+      cancelBtn.disabled = true;
+      setAfterPreview(null);
+      setBeforePreview(sourceImage);
+      setStatus('요청 생성 중…', [
+        '서버를 통해 Gemini API에 요청을 보냅니다.',
+        '<span class="muted">네트워크 상황에 따라 수 초 정도 걸릴 수 있습니다.</span>'
+      ]);
+
+      try {
+        const result = await callGeminiHair({ sourceImage, targetImage });
+        const text = (result.resultText || '').trim();
+
+        if (text) {
+          afterBox.innerHTML = `
+            <span class="tag">After (Gemini 설명)</span>
+            <div style="padding:12px; font-size:12px; line-height:1.6; text-align:left; background:rgba(255,255,255,0.96); width:100%; height:100%; overflow:auto;">
+              ${escapeHtml(text)}
+            </div>
+          `;
+        } else {
+          setAfterPreview(null);
+        }
+
+        setStatus('완료 (Gemini 응답)', [
+          '<span class="muted">After 영역에 생성된 설명을 확인하세요.</span>'
+        ]);
+      } catch (e) {
+        console.error(e);
+        setStatus('요청 실패', [`<code>${escapeHtml(e.message || e)}</code>`]);
+      } finally {
+        runBtn.disabled = false;
+      }
+    });
+
+    cancelBtn.addEventListener('click', () => {
+      alert('Gemini 호출은 단일 요청이라, 별도의 취소 API는 제공하지 않습니다.');
+    });
+
+    // ------------------------------
+    // init
+    // ------------------------------
+    renderLists();
+    renderSelections();
+    setStatus('대기', ['<span class="muted">내 사진 → 헤어 모델 사진을 넣고 실행하면 Gemini가 스타일 설명을 생성합니다.</span>']);
+  </script>
+</body>
+</html>
